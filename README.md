@@ -6,10 +6,13 @@ Webpagina die een vage handtekening op een schilderij beter leesbaar maakt. Kies
 
 - **Kleuren scheiden**: probeert tientallen kleurmengingen en leert zelf welke de verf het best van de ondergrond scheidt.
 - **Beste versie vooraan**: elke versie krijgt een score voor hoe letterachtig de donkere vormen zijn.
-- **Foto's samenvoegen**: legt foto's met licht van verschillende kanten op elkaar en haalt het reliëf van de verf eruit.
+- **Filmpje of losse foto's uit de hand**: kiest de scherpste beelden en legt ze op elkaar (kenmerken zoeken, daarna fijn uitlijnen en plaatselijk bijbuigen).
+- **Hoogte van de verf en draaibare lamp**: rekent uit het wisselende licht het verfoppervlak terug. De richting van de lamp hoeft niet bekend te zijn.
+- **Verf aanwijzen**: veeg over een stukje letter en zoek overal naar dezelfde verf.
+- **Vergelijken**: leg een bekende handtekening over het resultaat.
 - **Overtrekken**: letters natrekken en de lijnen los bewaren.
 
-Er wordt niets bijgetekend of door AI ingevuld. Alles draait in de browser; foto's worden niet geüpload.
+Er wordt niets door AI ingevuld. Alleen 'Halen verbonden' trekt onderbroken lijnen door. Alles draait in de browser; foto's worden niet geüpload.
 
 ## Bestanden
 

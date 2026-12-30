@@ -142,21 +142,74 @@ K.colour = (im, strength) => {
   const { w, h } = im, L = mix(im, [.299, .587, .114]), bg = blur(L, w, h, 110 * w / 2040), d = L.map((x, i) => x - bg[i]), g = Math.min(9, (35 + strength * .9) / (pct(d, 90) - pct(d, 3) || 1)), o = new Uint8ClampedArray(w * h * 4);
   for (let i = 0; i < d.length; i++) { for (let j = 0; j < 3; j++) o[i * 4 + j] = 125 + d[i] * g + (im.c[j][i] - L[i]) * 1.6; o[i * 4 + 3] = 255; } return o;
 };
-// Voegt uitgelijnde foto's samen: mediaan van de kleur, en het relief uit de verschillen in licht.
-K.merge = (ims) => {
-  const { w, h } = ims[0], n = w * h, N = ims.length, k = w / 2040;
-  const nor = ims.map(im => im.c.map(a => { const b = blur(a, w, h, 160 * k); let m = 0; for (const x of a) m += x; m /= n; return a.map((x, i) => (x + 4) / (b[i] + 4) * m); }));
-  const c = [0, 1, 2].map(j => { const o = new Float32Array(n), t = new Array(N); for (let i = 0; i < n; i++) { for (let q = 0; q < N; q++) t[q] = nor[q][j][i]; t.sort((x, y) => x - y); o[i] = N % 2 ? t[N >> 1] : (t[N / 2 - 1] + t[N / 2]) / 2; } return o; });
-  const D = nor.map(p => { const l = new Float32Array(n); for (let i = 0; i < n; i++) l[i] = Math.log(.299 * p[0][i] + .587 * p[1][i] + .114 * p[2][i] + 4); return blur(l, w, h, Math.max(1, 3 * k)); });
-  for (let i = 0; i < n; i++) { let m = 0; for (const d of D) m += d[i]; m /= N; for (const d of D) d[i] -= m; }
-  const relief = [];
-  for (let r = 0; r < Math.min(2, N - 1); r++) {
-    let v = D.map((_, i) => Math.cos(1 + i * 2.1)); const C = D.map(a => D.map(b => { let s = 0; for (let i = 0; i < n; i += 2) s += a[i] * b[i]; return s; }));
-    for (let it = 0; it < 60; it++) { v = C.map(row => row.reduce((s, x, i) => s + x * v[i], 0)); const m = Math.hypot(...v) || 1; v = v.map(x => x / m); }
-    const o = new Float32Array(n); for (let i = 0; i < n; i++) for (let q = 0; q < N; q++) o[i] += v[q] * D[q][i];
-    for (let q = 0; q < N; q++) for (let i = 0; i < n; i++) D[q][i] -= v[q] * o[i];
-    const b = blur(o, w, h, 110 * k); relief.push(o.map((x, i) => x - b[i]));
+// Eigenvectoren van een symmetrische matrix (Jacobi), grootste eerst
+function eigSym(C) {
+  const n = C.length, A = C.map(r => [...r]), V = A.map((_, i) => A.map((_, j) => +(i === j)));
+  for (let s = 0; s < 40; s++) for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+    if (Math.abs(A[p][q]) < 1e-14) continue;
+    const th = .5 * Math.atan2(2 * A[p][q], A[q][q] - A[p][p]), c = Math.cos(th), z = Math.sin(th);
+    for (let k = 0; k < n; k++) { const a = A[k][p], b = A[k][q]; A[k][p] = c * a - z * b; A[k][q] = z * a + c * b; }
+    for (let k = 0; k < n; k++) { const a = A[p][k], b = A[q][k]; A[p][k] = c * a - z * b; A[q][k] = z * a + c * b; }
+    for (let k = 0; k < n; k++) { const a = V[k][p], b = V[k][q]; V[k][p] = c * a - z * b; V[k][q] = z * a + c * b; }
   }
-  return { im: { w, h, c }, relief };
+  return A.map((_, i) => ({ l: A[i][i], v: V.map(r => r[i]) })).sort((a, b) => b.l - a.l);
+}
+function fft(re, im, n, o, st, inv) {
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { const p = o + i * st, q = o + j * st; let t = re[p]; re[p] = re[q]; re[q] = t; t = im[p]; im[p] = im[q]; im[q] = t; } }
+  for (let L = 2; L <= n; L <<= 1) { const a = (inv ? 2 : -2) * Math.PI / L, h = L >> 1; for (let k = 0; k < h; k++) { const c = Math.cos(a * k), s = Math.sin(a * k); for (let i = k; i < n; i += L) { const p = o + i * st, q = p + h * st, x = re[q] * c - im[q] * s, y = re[q] * s + im[q] * c; re[q] = re[p] - x; im[q] = im[p] - y; re[p] += x; im[p] += y; } } }
+}
+// Hellingen naar hoogte (Frankot-Chellappa); trage golvingen van het doek vallen weg
+K.height = (gx, gy, w, h) => {
+  const pw = 2 ** Math.ceil(Math.log2(w * 1.1)), ph = 2 ** Math.ceil(Math.log2(h * 1.1)), N = pw * ph, a = new Float32Array(N), b = new Float32Array(N), c = new Float32Array(N), d = new Float32Array(N), m = w * .04;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const e = Math.min(1, (Math.min(x, w - 1 - x, y, h - 1 - y) + 1) / m); a[y * pw + x] = gx[y * w + x] * e; c[y * pw + x] = gy[y * w + x] * e; }
+  const f2 = (r, i, inv) => { for (let y = 0; y < ph; y++) fft(r, i, pw, y * pw, 1, inv); for (let x = 0; x < pw; x++) fft(r, i, ph, x, pw, inv); };
+  f2(a, b); f2(c, d); const u0 = (2 * Math.PI / (w * .3)) ** 2;
+  for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) { const p = y * pw + x, u = 2 * Math.PI * (x > pw / 2 ? x - pw : x) / pw, v = 2 * Math.PI * (y > ph / 2 ? y - ph : y) / ph, q = u * u + v * v, z = 1 / (q + u0 * u0 / (q + 1e-9) + 1e-9), r = (u * b[p] + v * d[p]) * z, i = -(u * a[p] + v * c[p]) * z; a[p] = r; b[p] = i; }
+  f2(a, b, true); const o = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[y * w + x] = a[y * pw + x] / N; return o;
 };
+// Maat voor scherpte: fijne details ten opzichte van het geheel
+K.sharp = im => { const s = K.shrink(im, 900), l = s.c[1], a = blur(l, s.w, s.h, 1), b = blur(l, s.w, s.h, 3), g = blur(l, s.w, s.h, 25); return std(a.map((x, i) => x - b[i])) / (std(l.map((x, i) => x - g[i])) || 1); };
+K.pack = im => ({ w: im.w, h: im.h, c: im.c.map(a => Uint8ClampedArray.from(a)) });
+// Voegt uitgelijnde foto's samen: mediaan van de kleur (minder ruis, geen glans) en het verfoppervlak uit de lichtverschillen.
+K.merge = ims => {
+  const { w, h } = ims[0], n = w * h, N = ims.length, k = w / 2040, D = [];
+  const nor = ims.map(im => {
+    const p = im.c.map(u => { const a = Float32Array.from(u), b = blur(a, w, h, 160 * k); let m = 0; for (const x of a) m += x; m /= n; return a.map((x, i) => (x + 4) / (b[i] + 4) * m); });
+    const l = new Float32Array(n); for (let i = 0; i < n; i++) l[i] = Math.log(.299 * p[0][i] + .587 * p[1][i] + .114 * p[2][i] + 4);
+    const f = blur(l, w, h, Math.max(1, 3 * k)), b = blur(f, w, h, 90 * k); D.push(f.map((x, i) => x - b[i])); return p.map(a => Uint16Array.from(a, x => Math.min(65535, x * 64)));
+  });
+  const c = [0, 1, 2].map(j => { const o = new Float32Array(n), t = new Uint16Array(N); for (let i = 0; i < n; i++) { for (let q = 0; q < N; q++) t[q] = nor[q][j][i]; t.sort(); o[i] = (N % 2 ? t[N >> 1] : (t[N / 2 - 1] + t[N / 2]) / 2) / 64; } return o; });
+  if (N > 3) c.forEach((a, j) => { const b = blur(a, w, h, 5 * k); c[j] = a.map((x, i) => x + .6 * (x - b[i])); });
+  for (let i = 0; i < n; i++) { let m = 0; for (const d of D) m += d[i]; m /= N; for (const d of D) d[i] -= m; }
+  for (const d of D) { const s = 3.5 * std(d); for (let i = 0; i < n; i++) d[i] = d[i] > s ? s : d[i] < -s ? -s : d[i]; }
+  const E = eigSym(D.map(a => D.map(b => { let s = 0; for (let i = 0; i < n; i += 2) s += a[i] * b[i]; return s; }))), tot = E.reduce((s, e) => s + Math.max(0, e.l), 0) || 1;
+  const R = E.slice(0, Math.min(2, N - 1)).map(e => { const o = new Float32Array(n); for (let q = 0; q < N; q++) for (let i = 0; i < n; i++) o[i] += e.v[q] * D[q][i]; return o; });
+  const out = { im: { w, h, c }, share: (E[0].l + (E[1]?.l || 0)) / tot, r1: R[0] };
+  if (N < 3) return out;
+  // De twee hoofdbeelden zijn een mengsel van de x- en y-helling. Een echt oppervlak heeft geen 'draaiing': dat legt de mengverhouding vast.
+  const S = R.map(r => blur(r, w, h, 4 * k)), M = [0, 1, 2, 3].map(() => [0, 0, 0, 0]);
+  for (let y = 2; y < h - 2; y += 1) for (let x = 2 + y % 2; x < w - 2; x += 2) { const i = y * w + x, t = [S[0][i + w] - S[0][i - w], S[1][i + w] - S[1][i - w], S[0][i - 1] - S[0][i + 1], S[1][i - 1] - S[1][i + 1]]; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) M[a][b] += t[a] * t[b]; }
+  const v = eigSym(M)[3].v, mixR = (a, b) => R[0].map((x, i) => a * x + b * R[1][i]);
+  out.gx = mixR(v[0], v[1]); out.gy = mixR(v[2], v[3]); return out;
+};
+// Zoekt lijnstukken in elke richting en verbindt onderbroken halen (donker = haal)
+K.lines = (d, w, h) => {
+  const n = w * h, o = new Float32Array(n), f = blur(d, w, h, Math.max(1, w * .003)), len = w * .032, off = w * .016, T = 5;
+  for (let a = 0; a < 12; a++) {
+    const c = Math.cos(a * Math.PI / 12), s = Math.sin(a * Math.PI / 12), P = []; for (let t = -T; t <= T; t++) P.push(Math.round(t / T * len * s) * w + Math.round(t / T * len * c));
+    const line = new Float32Array(n), m = Math.ceil(len + off) + 1, q = Math.round(off * c) * w - Math.round(off * s);
+    for (let y = Math.ceil(len) + 1; y < h - len - 1; y++) for (let x = Math.ceil(len) + 1; x < w - len - 1; x++) { const i = y * w + x; let z = 0; for (const p of P) z += f[i + p]; line[i] = z / P.length; }
+    for (let y = m; y < h - m; y++) for (let x = m; x < w - m; x++) { const i = y * w + x, r = Math.min(line[i + q], line[i - q]) - line[i]; if (r > o[i]) o[i] = r; }
+  }
+  return o.map(x => -x);
+};
+// Leert de verfkleur van een aangewezen haal. pts: punten 0..1 in de uitsnede
+K.learn = (full, pts) => {
+  const im = K.shrink(full, 600), { w, h } = im, k = w / 2040, m = new Uint8Array(w * h), dab = (r, v) => { for (const [x, y] of pts) { const X = x * w, Y = y * h; for (let j = Math.max(0, Y - r | 0); j < Math.min(h, Y + r + 1); j++) for (let i = Math.max(0, X - r | 0); i < Math.min(w, X + r + 1); i++) if ((i - X) ** 2 + (j - Y) ** 2 <= r * r) m[j * w + i] = v; } };
+  dab(w * .035, 1); dab(w * .007, 2);
+  const res = im.c.map(a => { const s = blur(a, w, h, 6 * k), b = blur(s, w, h, 110 * k); return s.map((x, i) => x - b[i]); }), A = covar(res, i => m[i] === 2), B = covar(res, i => m[i] === 0), all = B.C.reduce((s, r, i) => s + r[i], 0) / 3;
+  if (A.n < 10) return null;
+  const v = solve3(B.C.map((r, i) => r.map((x, j) => .7 * x + .3 * A.C[i][j] + (i === j ? .15 * all + .2 : 0))), B.mu.map((x, i) => x - A.mu[i])), q = Math.hypot(...v) || 1; return v.map(x => x / q);
+};
+K.lamp = (gx, gy, a, strength) => { const c = Math.cos(a), s = Math.sin(a), d = new Float32Array(gx.length); for (let i = 0; i < d.length; i++) d[i] = gx[i] * c + gy[i] * s; return K.soft(d, strength); };
 if (typeof module !== 'undefined') module.exports = K;
