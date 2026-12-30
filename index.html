@@ -1,104 +1,33 @@
 <!DOCTYPE html>
 <html lang="nl"><head><meta charset="utf-8"><title>Handtekening leesbaar maken</title>
-<meta name="description" content="Hulpmiddel om een vage handtekening op een schilderij beter leesbaar te maken. Je kiest een of meer foto's, trekt een kader om de handtekening en krijgt drie bewerkte versies naast het origineel. Donkergroene fotoband met witte resultaten; Nederlandstalig, werkt in de browser.">
+<meta name="description" content="Maak een vage handtekening op een schilderij beter leesbaar. Foto's kiezen, kader zetten, klaar. Alles blijft op je eigen apparaat.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231f4a45'/><path d='M5 21c5-14 9-14 7-3s6-9 7-3 3 4 8 1' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'/></svg>">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Alegreya+Sans:wght@400;700&display=swap">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1d1b);--ink:light-dark(#182523,#eef4f1);--band:#1f4a45;--acc:#b83d24}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
-section,header{padding:24px max(16px,calc(50vw - 560px))}
-h1,h2{font-family:Alegreya,Georgia,serif;line-height:1.08;margin:0}h1{font-size:clamp(34px,6vw,50px)}h2{font-size:28px}
-p{margin:8px 0;max-width:62ch}img,canvas{max-width:100%;display:block}
-button,.pick{font:700 18px "Alegreya Sans",system-ui,sans-serif;min-height:48px;padding:10px 20px;border-radius:8px;border:2px solid currentColor;background:none;color:inherit;cursor:pointer}
-:focus-visible,.pick:focus-within{outline:3px solid #e9a13b;outline-offset:3px}
-[hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
-<style>.pick{display:inline-block;background:var(--acc);border-color:var(--acc);color:#fff;font-size:22px;padding:14px 28px;margin-top:8px}.pick input{position:absolute;opacity:0;width:1px;height:1px}#msg{font-weight:700}</style>
+<link rel="stylesheet" href="stijl.css"></head><body>
 <header><h1>Handtekening leesbaar maken</h1>
-<p>Kies een foto van de handtekening. Meer foto's tegelijk mag ook. De foto's blijven op je eigen apparaat.</p>
+<p>Kies één of meer foto's van de handtekening. De foto's blijven op je eigen apparaat.</p>
 <label class="pick">Foto's kiezen<input id="files" type="file" accept="image/*" multiple></label>
 <p id="msg" role="status"></p></header>
-<style>.photo{background:var(--band);color:#fff}#thumbs{display:flex;gap:10px;overflow-x:auto;padding:4px 4px 14px}#thumbs button{flex:none;padding:0;width:76px;height:76px;overflow:hidden;border:3px solid transparent}#thumbs button[aria-pressed=true]{border-color:#fff}#thumbs img{width:100%;height:100%;object-fit:cover}
-#stage{position:relative;width:fit-content;max-width:calc(100% - 24px);margin:16px auto;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}#view{max-height:58vh}
-#box{position:absolute;border:3px solid #fff;box-shadow:0 0 0 2px #0008;cursor:move}#box i{position:absolute;width:24px;height:24px;background:#fff;border:3px solid var(--acc);border-radius:50%}
-#box i:nth-child(1){left:-13px;top:-13px}#box i:nth-child(2){right:-13px;top:-13px}#box i:nth-child(3){left:-13px;bottom:-13px}#box i:nth-child(4){right:-13px;bottom:-13px}
-.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}</style>
 <section class="photo"><h2>Zet het kader om de handtekening</h2>
 <p id="hint">Dit is een voorbeeld. Sleep aan de witte bolletjes, of trek een nieuw kader. Houd het kader krap.</p>
 <div id="thumbs" hidden></div>
 <div id="stage"><canvas id="view"></canvas><div id="box" tabindex="0" role="group" aria-label="Kader. Pijltjes verplaatsen, Shift met pijltjes verandert de grootte."><i></i><i></i><i></i><i></i></div></div>
-<div class="row"><button id="rot">Foto draaien</button><button id="all">Hele foto</button></div></section>
-<style>.ctl{display:flex;flex-wrap:wrap;gap:12px 36px;margin:14px 0 22px;align-items:center}.ctl label{display:flex;gap:10px;align-items:center;min-height:44px}input[type=range]{width:220px;height:44px;accent-color:var(--acc)}input[type=radio]{width:24px;height:24px;accent-color:var(--acc)}
-#out{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:26px}figure{margin:0}figcaption{font-weight:700;margin-bottom:6px}#out img{width:100%;cursor:zoom-in}#out button{margin-top:10px}
-dialog{max-width:none;max-height:none;width:100%;height:100%;border:0;padding:0;background:#111;color:#fff}dialog div{height:calc(100% - 68px);overflow:auto}dialog img{max-width:none;width:max(100%,1200px)}dialog button{margin:10px}</style>
-<section><h2>Resultaat</h2>
+<div class="row"><button id="rot">Foto draaien</button><button id="all">Hele foto</button><button id="del" hidden>Foto weghalen</button></div>
+<div id="multi" hidden><h3>Is dit steeds dezelfde handtekening?</h3><p>Dan kunnen de foto's worden samengevoegd. Met licht van verschillende kanten wordt ook het reliëf van de verf zichtbaar.</p>
+<button id="comb" class="fill">Foto's samenvoegen</button></div></section>
+<section><h2 id="rt">Resultaat</h2><p id="stat" role="status">Even rekenen…</p>
+<div id="mainwrap"><img id="main" alt="Bewerkte handtekening"><canvas id="pen"></canvas></div>
+<div class="row" id="tools"><button id="save" class="fill">Bewaren</button><button id="zoom">Vergroten</button><button id="trace" aria-pressed="false">Overtrekken</button></div>
+<div id="pentools" hidden><p>Trek de letters na met je vinger of muis.</p><div class="row"><button id="undo">Laatste streep weg</button><button id="wipe">Alles wissen</button><button id="hide" aria-pressed="false">Alleen mijn lijnen</button><button id="savepen" class="fill">Lijnen bewaren</button></div></div>
 <div class="ctl"><label for="str">Contrast <input id="str" type="range" min="0" max="100" value="55"></label>
-<label><input type="radio" name="tone" id="dark" checked>Donkere handtekening</label><label><input type="radio" name="tone" id="light">Lichte handtekening</label></div>
-<div id="out"></div>
-<p id="save">Tik op een beeld om het groot te zien. Met de knop Bewaren sla je het op.</p></section>
-<section><h2>Zo lukt de foto het best</h2>
-<p>Fotografeer recht van voren en van dichtbij, zonder flits. Zet een lamp laag opzij van het schilderij en maak foto's met licht van verschillende kanten.</p>
-<p>De bewerking verzint niets bij: verf die verdwenen is, komt niet terug. Vlekken en penseelstreken kunnen wel op letters lijken.</p></section>
+<label for="pol">Kleur van de handtekening <select id="pol"><option value="auto">Weet ik niet</option><option value="dark">Donkerder dan de achtergrond</option><option value="light">Lichter dan de achtergrond</option></select></label></div>
+<h3>Andere versies</h3><p>De versie die er het meest als schrift uitziet, staat vooraan. Een andere kan soms toch duidelijker zijn, dus tik ze even langs.</p>
+<div id="vers"></div></section>
+<section class="tips"><h2>Zo lukt de foto het best</h2>
+<ul><li>Fotografeer recht van voren en van dichtbij, zonder flits.</li>
+<li>Houd de telefoon op dezelfde plek en maak 4 tot 6 foto's. Zet een lamp laag naast het schilderij en verplaats die steeds: links, rechts, boven, onder.</li>
+<li>Gebruik de originele foto's. WhatsApp verkleint ze, waardoor kleurverschillen verloren gaan.</li></ul>
+<p>De bewerking tekent niets bij. Verf die weg is komt niet terug, en vlekken of penseelstreken kunnen op letters lijken.</p></section>
 <dialog id="big" aria-label="Vergroting"><button id="close">Sluiten</button><div><img id="bigimg" alt="Vergroot resultaat"></div></dialog>
-<script>{
-const $=i=>document.getElementById(i),names=['Origineel','Meer contrast, in kleur','Achtergrond weggehaald','Penseelstreken gedempt'];
-let items=[],cur=null,src=null,urls=[],job=0,dl=null;
-$('out').innerHTML=names.map((n,i)=>`<figure><figcaption>${n}</figcaption><img id="r${i}" alt="${n}"><button id="s${i}" hidden>Bewaren</button></figure>`).join('');
-const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
-// voorbeeld: geschilderd water met een vage handtekening
-function sample(){const c=mk(1000,640),g=c.getContext('2d');let s=7;const R=()=>(s=s*16807%2147483647)/2147483647;
- g.fillStyle='#4b4d40';g.fillRect(0,0,1000,640);g.lineCap='round';
- for(let i=0;i<1500;i++){const y=R()*640,x=R()*1000,v=60+R()*34|0;g.strokeStyle=`rgba(${v},${v+3},${v-10},.45)`;g.lineWidth=1+R()*4;g.beginPath();g.moveTo(x,y);g.lineTo(x+60+R()*200,y+R()*5-2);g.stroke()}
- g.fillStyle='rgba(42,36,36,.55)';g.font='italic 700 150px Georgia,serif';g.save();g.translate(240,420);g.rotate(-.06);g.fillText('Voorbeeld',-60,0);g.restore();
- for(let i=0;i<120;i++){const y=R()*640,x=R()*1000;g.strokeStyle='rgba(214,200,165,.7)';g.lineWidth=1+R();g.beginPath();g.moveTo(x,y);g.lineTo(x+10+R()*45,y+R()*6-3);g.stroke()}return c}
-function box1(a,w,h,r,horiz){const o=new Float32Array(a.length),n=horiz?w:h,m=horiz?h:w,st=horiz?1:w,ln=horiz?w:1;r=Math.max(1,Math.min(r|0,n-1));
- for(let j=0;j<m;j++){const b=j*ln;let s=0,k=0;for(let i=0;i<=r&&i<n;i++){s+=a[b+i*st];k++}
-  for(let i=0;i<n;i++){o[b+i*st]=s/k;if(i+r+1<n){s+=a[b+(i+r+1)*st];k++}if(i-r>=0){s-=a[b+(i-r)*st];k--}}}return o}
-const blur=(a,w,h,sig)=>{const r=Math.max(1,Math.round((Math.sqrt(4*sig*sig+1)-1)/2));for(let i=0;i<3;i++)a=box1(box1(a,w,h,r,true),w,h,r,false);return a};
-function mm(a,w,h,r,f,horiz){const o=new Float32Array(a.length);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x;let v=a[p];
- for(let d=-r;d<=r;d++){const q=horiz?x+d:y+d;if(q<0||q>=(horiz?w:h))continue;const t=a[horiz?p+d:p+d*w];if(f?t>v:t<v)v=t}o[p]=v}return o}
-const open=(a,w,h,r)=>{for(const f of[0,1])a=mm(mm(a,w,h,r,f,true),w,h,r,f,false);return a};
-const pct=(a,p)=>{const s=[];const st=Math.max(1,a.length/40000|0);for(let i=0;i<a.length;i+=st)s.push(a[i]);s.sort((x,y)=>x-y);return s[Math.min(s.length-1,s.length*p/100|0)]};
-function process(crop,strength,light){const w=crop.width,h=crop.height,k=w/2040,d=crop.getContext('2d').getImageData(0,0,w,h),p=d.data,n=w*h,L=new Float32Array(n);
- for(let i=0;i<n;i++){const v=.299*p[i*4]+.587*p[i*4+1]+.114*p[i*4+2];L[i]=light?255-v:v}
- const op=open(L,w,h,Math.max(1,Math.round(9*k))),C=L.map((v,i)=>v-op[i]>14?op[i]:v);
- const f=blur(C,w,h,Math.max(1,6*k)),bg=blur(f,w,h,110*k),row=box1(f,w,h,Math.round(150*k),true);
- const A=f.map((v,i)=>v-bg[i]),B=blur(f.map((v,i)=>v-.8*row[i]-.2*bg[i]),w,h,Math.max(1,3*k)),hiP=98-strength*.26;
- const gray=a=>{const lo=pct(a,1),hi=pct(a,hiP),c=mk(w,h),x=c.getContext('2d'),o=x.createImageData(w,h);for(let i=0;i<n;i++){const v=(a[i]-lo)/(hi-lo||1)*255;o.data[i*4]=o.data[i*4+1]=o.data[i*4+2]=v;o.data[i*4+3]=255}x.putImageData(o,0,0);return c};
- const soft=blur(C,w,h,1),c1=mk(w,h),x1=c1.getContext('2d'),o1=x1.createImageData(w,h),gain=Math.min(9,(35+strength*.9)/(pct(A,90)-pct(A,3)||1));
- for(let i=0;i<n;i++){let t=125+(soft[i]-bg[i])*gain;if(light)t=255-t;const v=light?255-L[i]:L[i];for(let j=0;j<3;j++)o1.data[i*4+j]=t+(p[i*4+j]-v)*1.4;o1.data[i*4+3]=255}x1.putImageData(o1,0,0);
- return[crop,c1,gray(A),gray(B)]}
-function run(){const id=++job;setTimeout(()=>{if(id!==job||!src)return;const b=cur.box,sw=b[2]*src.width,sh=b[3]*src.height;
- const z=Math.min(3,1200/Math.max(sw,sh)),c=mk(sw*z,sh*z),g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(src,b[0]*src.width,b[1]*src.height,sw,sh,0,0,c.width,c.height);
- const rs=process(c,+$('str').value,$('light').checked);
- rs.forEach((r,i)=>r.toBlob(bl=>{if(id!==job||!bl)return;if(urls[i])URL.revokeObjectURL(urls[i].u);urls[i]={u:URL.createObjectURL(bl),bl};$('r'+i).src=urls[i].u},'image/jpeg',.93))},120)}
-function place(){const[x,y,w,h]=cur.box;Object.assign($('box').style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'})}
-function show(){const v=$('view'),z=Math.min(1,1400/Math.max(src.width,src.height));v.width=src.width*z;v.height=src.height*z;v.getContext('2d').drawImage(src,0,0,v.width,v.height);place();run()}
-function toCanvas(im,rot){const W=im.naturalWidth||im.width,H=im.naturalHeight||im.height,z=Math.min(1,Math.sqrt(12e6/(W*H))),w=W*z,h=H*z,o=rot%2,c=mk(o?h:w,o?w:h),g=c.getContext('2d');g.translate(c.width/2,c.height/2);g.rotate(rot*Math.PI/2);g.drawImage(im,-w/2,-h/2,w,h);return c}
-const load=u=>new Promise((ok,no)=>{const im=new Image;im.onload=()=>ok(im);im.onerror=no;im.src=u});
-async function select(it){cur=it;try{const im=it.url?await load(it.url):sample();if(cur!==it)return;src=toCanvas(im,it.rot);
- [...$('thumbs').children].forEach((b,i)=>b.setAttribute('aria-pressed',items[i]===it));show()}catch{$('msg').textContent='Deze foto kan niet worden geopend. Probeer een JPG- of PNG-foto.'}}
-$('files').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('msg').textContent='Foto\'s worden geopend…';let bad=0,first=null;
- for(const f of fs){const url=URL.createObjectURL(f);try{await load(url);const it={url,rot:0,box:[.1,.1,.8,.8]};items.push(it);first??=it;
-  const b=document.createElement('button'),im=new Image;im.src=url;im.alt='Foto '+items.length;b.append(im);b.onclick=()=>select(it);$('thumbs').append(b)}catch{bad++;URL.revokeObjectURL(url)}}
- $('msg').textContent=bad?`${bad} foto${bad>1?'\'s konden':' kon'} niet worden geopend. Probeer JPG of PNG.`:'';
- if(first){$('thumbs').hidden=items.length<2;$('hint').textContent='Sleep aan de witte bolletjes, of trek een nieuw kader. Houd het kader krap.';await select(first);$('stage').scrollIntoView({block:'center'})}};
-$('rot').onclick=()=>{cur.rot=(cur.rot+1)%4;const[x,y,w,h]=cur.box;cur.box=[1-y-h,x,h,w];select(cur)};
-$('all').onclick=()=>{cur.box=[0,0,1,1];place();run()};
-let drag=null;const cl=(v,a,b)=>Math.max(a,Math.min(b,v)),pos=e=>{const r=$('view').getBoundingClientRect();return[cl((e.clientX-r.left)/r.width,0,1),cl((e.clientY-r.top)/r.height,0,1),r]};
-$('stage').onpointerdown=e=>{if(!src)return;e.preventDefault();$('stage').setPointerCapture(e.pointerId);const[x,y,r]=pos(e),[a,b,w,h]=cur.box,old=[...cur.box];
- const c=[[a,b,a+w,b+h],[a+w,b,a,b+h],[a,b+h,a+w,b],[a+w,b+h,a,b]].map(q=>({q,d:Math.hypot((q[0]-x)*r.width,(q[1]-y)*r.height)})).sort((m,n)=>m.d-n.d)[0];
- drag=c.d<30?{fx:c.q[2],fy:c.q[3],old}:x>a&&x<a+w&&y>b&&y<b+h&&w*h<.6?{mx:x-a,my:y-b,old}:{fx:x,fy:y,old}};
-$('stage').onpointermove=e=>{if(!drag)return;const[x,y]=pos(e),b=cur.box;
- cur.box='mx'in drag?[cl(x-drag.mx,0,1-b[2]),cl(y-drag.my,0,1-b[3]),b[2],b[3]]:[Math.min(x,drag.fx),Math.min(y,drag.fy),Math.abs(x-drag.fx),Math.abs(y-drag.fy)];place()};
-$('stage').onpointerup=$('stage').onpointercancel=()=>{if(!drag)return;if(cur.box[2]<.03||cur.box[3]<.02)cur.box=drag.old;drag=null;place();run()};
-$('box').onkeydown=e=>{const m={ArrowLeft:[-.02,0],ArrowRight:[.02,0],ArrowUp:[0,-.02],ArrowDown:[0,.02]}[e.key];if(!m)return;e.preventDefault();const b=cur.box;if(e.shiftKey){b[2]=cl(b[2]+m[0],.05,1-b[0]);b[3]=cl(b[3]+m[1],.05,1-b[1])}else{b[0]=cl(b[0]+m[0],0,1-b[2]);b[1]=cl(b[1]+m[1],0,1-b[3])}place();run()};
-for(const i of['str','dark','light'])$(i).oninput=()=>{run()};
-names.forEach((n,i)=>{$('r'+i).onclick=()=>{$('bigimg').src=urls[i].u;$('big').showModal()};$('s'+i).onclick=()=>dl?.save({filename:`handtekening-${i+1}.jpg`,data:urls[i].bl}).catch(()=>{})});
-$('close').onclick=()=>$('big').close();
-dl={async save({filename,data}){const a=document.createElement('a'),u=URL.createObjectURL(data);a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),9000)}};names.forEach((n,i)=>$('s'+i).hidden=false);
-select({rot:0,box:[.13,.4,.76,.34]});
-}</script></body></html>
+<script src="app.js"></script></body></html>
