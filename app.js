@@ -103,12 +103,24 @@ $('trace').onclick = () => { const on = $('pentools').hidden; $('pentools').hidd
 $('hide').onclick = () => $('hide').setAttribute('aria-pressed', $('mainwrap').classList.toggle('only'));
 $('undo').onclick = () => { cur.lines.pop(); draw(); };
 $('wipe').onclick = () => { cur.lines = []; draw(); };
-const down = (b, name) => { const a = document.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 9000); };
+// Op claude.ai zijn gewone downloads geblokkeerd: daar via 'downloads', en anders het beeld groot tonen om vast te houden.
+const inClaude = !!window.claude?.use; let dl = null;
+if (inClaude) window.claude.use('downloads').then(d => { dl = d; }).catch(() => {});
+const enlarge = (u, tip) => { $('bigimg').src = u; $('tip').hidden = !tip; $('big').showModal(); };
+const down = async (b, name) => {
+  if (dl) { try { await dl.save({ filename: name, data: b }); return; } catch (e) { if (/declin|cancel|denied/i.test(`${e?.code} ${e?.message}`)) return; } }
+  const u = URL.createObjectURL(b); setTimeout(() => URL.revokeObjectURL(u), 6e5);
+  if (inClaude) return enlarge(u, true);
+  const a = document.createElement('a'); a.href = u; a.download = name; a.click();
+};
 $('save').onclick = () => { if (blob) down(blob, 'handtekening.jpg'); };
 $('savepen').onclick = () => { const c = mk(...size), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); lines(c, '#111'); c.toBlob(b => b && down(b, 'handtekening-overgetrokken.png')); };
-$('zoom').onclick = () => { if (url) { $('bigimg').src = url; $('big').showModal(); } };
+$('zoom').onclick = () => { if (url) enlarge(url, false); };
 $('close').onclick = () => $('big').close();
+const hot = window.claude?.hot, snap = () => hot?.snapshot?.(() => ({ str: $('str').value, pol: $('pol').value }));
+$('str').addEventListener('input', snap); $('pol').addEventListener('change', snap);
 let st = 0; $('str').oninput = () => { clearTimeout(st); st = setTimeout(() => main().catch(oops), 60); };
 $('pol').onchange = async () => { const t = turn; $('stat').textContent = 'Even rekenen…'; try { const r = await ask('pol', { pol: $('pol').value }); if (t === turn) await list(r); } catch (e) { oops(e); } };
-demo();
+const start = d => { if (d?.str) { $('str').value = d.str; $('pol').value = d.pol; } demo(); };
+hot?.ready ? hot.ready(start) : start();
 }
